@@ -719,7 +719,12 @@ function getUniqueMeetingDates(records = null) {
 }
 
 function getSelectedRelatorioDates() {
-  const dates = getUniqueMeetingDates();
+  const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
+  const baseRecords = (appState.history || []).filter(item => {
+    if (!selectedSchool) return true;
+    return (item.escola || '').trim().toUpperCase() === selectedSchool.trim().toUpperCase();
+  });
+  const dates = getUniqueMeetingDates(baseRecords);
   appState.relatorioSelectedDates = (appState.relatorioSelectedDates || []).filter(d => dates.includes(d));
   return [...appState.relatorioSelectedDates];
 }
@@ -792,16 +797,16 @@ function updateRelatorioDateSelect() {
   const optionsList = elements.relatorioDataOptionsList || document.getElementById('relatorioDataOptionsList');
   if (!optionsList) return;
 
-  const dates = getUniqueMeetingDates();
-  const selected = getSelectedRelatorioDates();
-  const isAllSelected = selected.length === 0;
-
-  // Calcula quantidade de presenças por data considerando o filtro de escola atual
+  // Primeiro filtra por escola, depois lista as datas disponíveis para essa escola
   const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
   const baseRecords = (appState.history || []).filter(item => {
     if (!selectedSchool) return true;
     return (item.escola || '').trim().toUpperCase() === selectedSchool.trim().toUpperCase();
   });
+
+  const dates = getUniqueMeetingDates(baseRecords);
+  const selected = getSelectedRelatorioDates();
+  const isAllSelected = selected.length === 0;
 
   const dateCounts = {};
   baseRecords.forEach(item => {
@@ -865,7 +870,12 @@ function updateHistoricoDateSelect() {
   if (!select) return;
 
   const currentVal = select.value;
-  const dates = getUniqueMeetingDates();
+  const selectedSchool = elements.filtroEscolaSelect ? elements.filtroEscolaSelect.value.trim().toUpperCase() : '';
+  const baseRecords = (appState.history || []).filter(item => {
+    if (!selectedSchool) return true;
+    return (item.escola || '').trim().toUpperCase() === selectedSchool;
+  });
+  const dates = getUniqueMeetingDates(baseRecords);
 
   // Se as opções existentes já são idênticas, não recria o DOM
   const existingValues = Array.from(select.options).map(o => o.value).filter(Boolean);
