@@ -26,6 +26,7 @@ const appState = {
   auditoriaFilterSchool: '',
   auditoriaFilterStatus: 'faltas',
   auditoriaFilterSearch: '',
+  relatorioSelectedDates: [],
   isAdmin: false,
   isSyncing: false,
   isSyncingEDM: false,
@@ -211,7 +212,11 @@ const elements = {
 
   // Aba Relatório para Gestão
   relatorioEscolaSelect: document.getElementById('relatorioEscolaSelect'),
-  relatorioDataSelect: document.getElementById('relatorioDataSelect'),
+  relatorioDataMultiSelect: document.getElementById('relatorioDataMultiSelect'),
+  relatorioDataDropdownBtn: document.getElementById('relatorioDataDropdownBtn'),
+  relatorioDataSelectedLabel: document.getElementById('relatorioDataSelectedLabel'),
+  relatorioDataDropdownMenu: document.getElementById('relatorioDataDropdownMenu'),
+  relatorioDataOptionsList: document.getElementById('relatorioDataOptionsList'),
   btnGerarPDF: document.getElementById('btnGerarPDF'),
   btnImprimirRelatorio: document.getElementById('btnImprimirRelatorio'),
   btnCopiarWhatsApp: document.getElementById('btnCopiarWhatsApp'),
@@ -713,23 +718,127 @@ function getUniqueMeetingDates(records = null) {
   return Array.from(datesSet).sort((a, b) => parseDateBR(a) - parseDateBR(b));
 }
 
-function updateRelatorioDateSelect() {
-  const select = elements.relatorioDataSelect || document.getElementById('relatorioDataSelect');
-  if (!select) return;
-
-  const currentVal = select.value;
+function getSelectedRelatorioDates() {
   const dates = getUniqueMeetingDates();
+  appState.relatorioSelectedDates = (appState.relatorioSelectedDates || []).filter(d => dates.includes(d));
+  return [...appState.relatorioSelectedDates];
+}
 
-  let html = `<option value="">📅 Todos os Encontros (Separar por Dia)</option>`;
-  dates.forEach(d => {
-    const label = formatDateDisplayPT(d);
-    html += `<option value="${escapeHtml(d)}">${escapeHtml(label)}</option>`;
+function updateRelatorioMultiSelectLabel() {
+  const labelEl = elements.relatorioDataSelectedLabel || document.getElementById('relatorioDataSelectedLabel');
+  if (!labelEl) return;
+
+  const selected = getSelectedRelatorioDates();
+  if (selected.length === 0) {
+    labelEl.textContent = '📅 Todos os Encontros (Separar por Dia)';
+  } else if (selected.length === 1) {
+    labelEl.textContent = `📅 ${formatDateDisplayPT(selected[0])}`;
+  } else if (selected.length === 2) {
+    labelEl.textContent = `📅 2 dias: ${selected[0].slice(0, 5)} e ${selected[1].slice(0, 5)}`;
+  } else {
+    const preview = selected.slice(0, 3).map(d => d.slice(0, 5)).join(', ');
+    const extra = selected.length > 3 ? ` +${selected.length - 3}` : '';
+    labelEl.textContent = `📅 ${selected.length} dias (${preview}${extra})`;
+  }
+}
+
+function toggleRelatorioDateDropdown(forceState) {
+  const wrapper = elements.relatorioDataMultiSelect || document.getElementById('relatorioDataMultiSelect');
+  const menu = elements.relatorioDataDropdownMenu || document.getElementById('relatorioDataDropdownMenu');
+  const btn = elements.relatorioDataDropdownBtn || document.getElementById('relatorioDataDropdownBtn');
+  if (!wrapper || !menu) return;
+
+  const shouldOpen = typeof forceState === 'boolean' ? forceState : menu.classList.contains('hidden');
+  if (shouldOpen) {
+    menu.classList.remove('hidden');
+    wrapper.classList.add('is-open');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  } else {
+    menu.classList.add('hidden');
+    wrapper.classList.remove('is-open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function toggleRelatorioDateOption(dateStr) {
+  if (!dateStr) {
+    appState.relatorioSelectedDates = [];
+  } else {
+    const current = new Set(appState.relatorioSelectedDates || []);
+    if (current.has(dateStr)) {
+      current.delete(dateStr);
+    } else {
+      current.add(dateStr);
+    }
+    appState.relatorioSelectedDates = Array.from(current).sort((a, b) => parseDateBR(a) - parseDateBR(b));
+  }
+
+  updateRelatorioDateSelect();
+  const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
+  renderManagementReport(selectedSchool, getSelectedRelatorioDates());
+}
+
+function selectAllRelatorioDates() {
+  appState.relatorioSelectedDates = [];
+  updateRelatorioDateSelect();
+  const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
+  renderManagementReport(selectedSchool, []);
+}
+
+window.toggleRelatorioDateOption = toggleRelatorioDateOption;
+window.selectAllRelatorioDates = selectAllRelatorioDates;
+
+function updateRelatorioDateSelect() {
+  const optionsList = elements.relatorioDataOptionsList || document.getElementById('relatorioDataOptionsList');
+  if (!optionsList) return;
+
+  const dates = getUniqueMeetingDates();
+  const selected = getSelectedRelatorioDates();
+  const isAllSelected = selected.length === 0;
+
+  // Calcula quantidade de presenças por data considerando o filtro de escola atual
+  const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
+  const baseRecords = (appState.history || []).filter(item => {
+    if (!selectedSchool) return true;
+    return (item.escola || '').trim().toUpperCase() === selectedSchool.trim().toUpperCase();
   });
 
-  select.innerHTML = html;
-  if (currentVal && dates.includes(currentVal)) {
-    select.value = currentVal;
+  const dateCounts = {};
+  baseRecords.forEach(item => {
+    const d = extractDateFromTimestamp(item.timestamp, item.date);
+    if (d) dateCounts[d] = (dateCounts[d] || 0) + 1;
+  });
+
+  let html = `
+    <label class="report-multiselect-option ${isAllSelected ? 'is-selected' : ''}">
+      <span class="report-multiselect-option-left">
+        <input type="checkbox" ${isAllSelected ? 'checked' : ''} onchange="toggleRelatorioDateOption('')">
+        <span class="report-multiselect-option-text">📅 Todos os Encontros (Separar por Dia)</span>
+      </span>
+      <span class="report-multiselect-count">${baseRecords.length}</span>
+    </label>
+  `;
+
+  if (dates.length > 0) {
+    html += `<div class="report-multiselect-divider"></div>`;
+    dates.forEach(d => {
+      const label = formatDateDisplayPT(d);
+      const checked = selected.includes(d);
+      const count = dateCounts[d] || 0;
+      html += `
+        <label class="report-multiselect-option ${checked ? 'is-selected' : ''}">
+          <span class="report-multiselect-option-left">
+            <input type="checkbox" value="${escapeHtml(d)}" ${checked ? 'checked' : ''} onchange="toggleRelatorioDateOption('${escapeHtml(d)}')">
+            <span class="report-multiselect-option-text">${escapeHtml(label)}</span>
+          </span>
+          <span class="report-multiselect-count">${count}</span>
+        </label>
+      `;
+    });
   }
+
+  optionsList.innerHTML = html;
+  updateRelatorioMultiSelectLabel();
 }
 
 function updateAuditoriaDateSelect() {
@@ -1221,8 +1330,7 @@ async function syncRealTime(showFeedback = false) {
     const activeTab = document.querySelector('.admin-tab-btn.active')?.getAttribute('data-tab');
     if (activeTab === 'tabRelatorios') {
       const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
-      const selectedDate = elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '';
-      renderManagementReport(selectedSchool, selectedDate);
+      renderManagementReport(selectedSchool, getSelectedRelatorioDates());
     }
 
     if (showFeedback) {
@@ -2894,8 +3002,7 @@ function switchAdminTab(targetTabId) {
   if (targetTabId === 'tabRelatorios') {
     updateRelatorioDateSelect();
     const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
-    const selectedDate = elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '';
-    renderManagementReport(selectedSchool, selectedDate);
+    renderManagementReport(selectedSchool, getSelectedRelatorioDates());
   } else if (targetTabId === 'tabHistorico') {
     renderHistoryTable();
   } else if (targetTabId === 'tabAuditoriaFaltas') {
@@ -3399,8 +3506,7 @@ function salvarEdicaoRegistro(e) {
   const activeTab = document.querySelector('.admin-tab-btn.active')?.getAttribute('data-tab');
   if (activeTab === 'tabRelatorios') {
     const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
-    const selectedDate = elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '';
-    renderManagementReport(selectedSchool, selectedDate);
+    renderManagementReport(selectedSchool, getSelectedRelatorioDates());
   }
 }
 
@@ -3448,8 +3554,7 @@ function excluirRegistroAdmin(recordId) {
   const activeTab = document.querySelector('.admin-tab-btn.active')?.getAttribute('data-tab');
   if (activeTab === 'tabRelatorios') {
     const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
-    const selectedDate = elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '';
-    renderManagementReport(selectedSchool, selectedDate);
+    renderManagementReport(selectedSchool, getSelectedRelatorioDates());
   }
 }
 
@@ -3460,12 +3565,19 @@ window.salvarEdicaoRegistro = salvarEdicaoRegistro;
 // ==========================================================================
 // Módulo de Relatório Executivo para a Gestão Escolar
 // ==========================================================================
-function renderManagementReport(schoolFilter = '', dateFilter = '') {
+function renderManagementReport(schoolFilter = '', dateFilter = null) {
   loadHistory();
   const ALL_SCHOOLS = ["ALZIRA ACRA", "ANNA BONAGURA", "BRAGA MORATO", "CAIC", "CÉLIA BUENO", "ESTHER VIANNA", "PADRE BENITO"];
 
   const effectiveSchool = schoolFilter !== undefined && schoolFilter !== null ? schoolFilter : (elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '');
-  const effectiveDate = dateFilter !== undefined && dateFilter !== null ? dateFilter : (elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '');
+  let effectiveDates = [];
+  if (Array.isArray(dateFilter)) {
+    effectiveDates = dateFilter.filter(Boolean);
+  } else if (typeof dateFilter === 'string' && dateFilter.trim() !== '') {
+    effectiveDates = [dateFilter.trim()];
+  } else if (dateFilter === null || dateFilter === undefined) {
+    effectiveDates = getSelectedRelatorioDates();
+  }
 
   // 1. Filtra registros por escola
   const schoolRecords = appState.history.filter(item => {
@@ -3476,10 +3588,13 @@ function renderManagementReport(schoolFilter = '', dateFilter = '') {
   // 2. Extrai datas de encontro disponíveis
   const availableDates = getUniqueMeetingDates(schoolRecords);
 
-  // 3. Filtra registros finais se uma data específica foi selecionada
+  // 3. Filtra registros finais se uma ou mais datas específicas foram selecionadas
   let filtered = schoolRecords;
-  if (effectiveDate) {
-    filtered = schoolRecords.filter(item => extractDateFromTimestamp(item.timestamp, item.date) === effectiveDate);
+  let datesToShow = availableDates;
+  if (effectiveDates.length > 0) {
+    const selectedSet = new Set(effectiveDates);
+    filtered = schoolRecords.filter(item => selectedSet.has(extractDateFromTimestamp(item.timestamp, item.date)));
+    datesToShow = availableDates.filter(d => selectedSet.has(d));
   }
 
   const now = new Date();
@@ -3495,8 +3610,11 @@ function renderManagementReport(schoolFilter = '', dateFilter = '') {
 
   // Rótulo dinâmico do Encontro Formativo no cabeçalho
   if (elements.repEncontroData) {
-    if (effectiveDate) {
-      elements.repEncontroData.textContent = formatDateDisplayPT(effectiveDate);
+    if (effectiveDates.length === 1) {
+      elements.repEncontroData.textContent = formatDateDisplayPT(effectiveDates[0]);
+    } else if (effectiveDates.length > 1) {
+      const shortList = effectiveDates.map(d => d.slice(0, 5)).join(', ');
+      elements.repEncontroData.textContent = `Encontros Selecionados (${effectiveDates.length} dias: ${shortList})`;
     } else if (availableDates.length > 1) {
       elements.repEncontroData.textContent = `Encontros Formativos (${availableDates.length} dias de encontro)`;
     } else if (availableDates.length === 1) {
@@ -3575,8 +3693,8 @@ function renderManagementReport(schoolFilter = '', dateFilter = '') {
       return;
     }
 
-    // Se uma data específica foi selecionada, OU se há apenas 1 dia de encontro:
-    if (effectiveDate || availableDates.length <= 1) {
+    // Se apenas 1 data foi selecionada, OU se há apenas 1 dia de encontro nos registros filtrados:
+    if (effectiveDates.length === 1 || datesToShow.length <= 1) {
       const sortedForReport = [...filtered].sort((a, b) => 
         (a.escola || '').localeCompare(b.escola || '') || (a.professor || '').localeCompare(b.professor || '')
       );
@@ -3646,7 +3764,7 @@ function renderManagementReport(schoolFilter = '', dateFilter = '') {
     // Múltiplos Encontros: Separação por Dia do Encontro
     let multiGroupHtml = '';
 
-    availableDates.forEach((mDate) => {
+    datesToShow.forEach((mDate) => {
       const dayRecords = schoolRecords.filter(item => extractDateFromTimestamp(item.timestamp, item.date) === mDate);
       if (dayRecords.length === 0) return;
 
@@ -3794,10 +3912,9 @@ function copyTextToClipboard(text) {
 async function exportReportPDF() {
   try {
     const schoolSelect = document.getElementById('relatorioEscolaSelect');
-    const dateSelect = document.getElementById('relatorioDataSelect');
     const selectedSchool = schoolSelect ? schoolSelect.value : '';
-    const selectedDate = dateSelect ? dateSelect.value : '';
-    renderManagementReport(selectedSchool, selectedDate);
+    const selectedDates = getSelectedRelatorioDates();
+    renderManagementReport(selectedSchool, selectedDates);
 
     const reportElement = document.getElementById('relatorioDocumento');
     if (!reportElement) {
@@ -3808,7 +3925,9 @@ async function exportReportPDF() {
     showToast("Gerando arquivo PDF para a gestão...", "info");
 
     const schoolLabel = selectedSchool ? selectedSchool.replace(/[^a-zA-Z0-9]/g, '_') : 'todas_escolas';
-    const dateLabel = selectedDate ? selectedDate.replace(/[^a-zA-Z0-9]/g, '_') : 'todos_encontros';
+    const dateLabel = selectedDates.length === 0
+      ? 'todos_encontros'
+      : (selectedDates.length === 1 ? selectedDates[0].replace(/[^a-zA-Z0-9]/g, '_') : `${selectedDates.length}_encontros`);
     const dateStr = new Date().toISOString().slice(0, 10);
     const fileName = `Relatorio_Gestao_${schoolLabel}_${dateLabel}_${dateStr}.pdf`;
 
@@ -3870,10 +3989,9 @@ async function exportReportPDF() {
 // Dispara a Impressão / Salvar em PDF pelo navegador
 function printManagementReport() {
   const schoolSelect = document.getElementById('relatorioEscolaSelect');
-  const dateSelect = document.getElementById('relatorioDataSelect');
   const selectedSchool = schoolSelect ? schoolSelect.value : '';
-  const selectedDate = dateSelect ? dateSelect.value : '';
-  renderManagementReport(selectedSchool, selectedDate);
+  const selectedDates = getSelectedRelatorioDates();
+  renderManagementReport(selectedSchool, selectedDates);
   setTimeout(() => {
     window.print();
   }, 50);
@@ -3883,9 +4001,8 @@ function printManagementReport() {
 function copyWhatsAppSummary() {
   loadHistory();
   const schoolSelect = document.getElementById('relatorioEscolaSelect');
-  const dateSelect = document.getElementById('relatorioDataSelect');
   const selectedSchool = schoolSelect ? schoolSelect.value : '';
-  const selectedDate = dateSelect ? dateSelect.value : '';
+  const selectedDates = getSelectedRelatorioDates();
 
   let filtered = appState.history.filter(item => {
     if (!selectedSchool) return true;
@@ -3893,9 +4010,12 @@ function copyWhatsAppSummary() {
   });
 
   const availableDates = getUniqueMeetingDates(filtered);
+  let datesToShow = availableDates;
 
-  if (selectedDate) {
-    filtered = filtered.filter(item => extractDateFromTimestamp(item.timestamp, item.date) === selectedDate);
+  if (selectedDates.length > 0) {
+    const selectedSet = new Set(selectedDates);
+    filtered = filtered.filter(item => selectedSet.has(extractDateFromTimestamp(item.timestamp, item.date)));
+    datesToShow = availableDates.filter(d => selectedSet.has(d));
   }
 
   if (filtered.length === 0) {
@@ -3910,8 +4030,11 @@ function copyWhatsAppSummary() {
   let text = `📋 *RELATÓRIO DE FREQUÊNCIA - ENCONTROS FORMATIVOS ON-LINE*\n`;
   text += `💻 *Programa:* EDM — Educação Digital e Midiática (Modalidade On-line)\n`;
 
-  if (selectedDate) {
-    text += `📅 *Dia do Encontro:* ${formatDateDisplayPT(selectedDate)}\n`;
+  if (selectedDates.length === 1) {
+    text += `📅 *Dia do Encontro:* ${formatDateDisplayPT(selectedDates[0])}\n`;
+  } else if (selectedDates.length > 1) {
+    const shortList = selectedDates.map(d => d.slice(0, 5)).join(', ');
+    text += `📅 *Encontros Selecionados:* ${selectedDates.length} dias (${shortList})\n`;
   } else if (availableDates.length > 1) {
     text += `📅 *Encontros Formativos:* Separados por Dia (${availableDates.length} dias de encontro)\n`;
   } else if (availableDates.length === 1) {
@@ -3922,7 +4045,7 @@ function copyWhatsAppSummary() {
   text += `👥 *Total de Presentes:* ${filtered.length} docente${filtered.length > 1 ? 's' : ''}\n`;
   text += `⏱️ *Emissão:* ${emissaoStr}\n\n`;
 
-  if (selectedDate || availableDates.length <= 1) {
+  if (selectedDates.length === 1 || datesToShow.length <= 1) {
     if (!selectedSchool) {
       text += `🏫 *RESUMO POR UNIDADE ESCOLAR:*\n`;
       const schoolCounts = {};
@@ -3951,12 +4074,12 @@ function copyWhatsAppSummary() {
     });
   } else {
     // Múltiplos encontros separados por dia
-    availableDates.forEach((mDate, idx) => {
+    datesToShow.forEach((mDate, idx) => {
       const dayRecords = filtered.filter(item => extractDateFromTimestamp(item.timestamp, item.date) === mDate);
       if (dayRecords.length === 0) return;
 
       text += `════════════════════════════════\n`;
-      text += `📅 *ENCONTRO FORMATIVO (${idx + 1}/${availableDates.length}):* ${formatDateDisplayPT(mDate)}\n`;
+      text += `📅 *ENCONTRO FORMATIVO (${idx + 1}/${datesToShow.length}):* ${formatDateDisplayPT(mDate)}\n`;
       text += `👥 *Presentes neste dia:* ${dayRecords.length} docente${dayRecords.length > 1 ? 's' : ''}\n`;
 
       if (!selectedSchool) {
@@ -3997,17 +4120,17 @@ function copyWhatsAppSummary() {
 function exportReportCSV() {
   loadHistory();
   const schoolSelect = document.getElementById('relatorioEscolaSelect');
-  const dateSelect = document.getElementById('relatorioDataSelect');
   const selectedSchool = schoolSelect ? schoolSelect.value : '';
-  const selectedDate = dateSelect ? dateSelect.value : '';
+  const selectedDates = getSelectedRelatorioDates();
 
   let filtered = appState.history.filter(item => {
     if (!selectedSchool) return true;
     return (item.escola || '').trim().toUpperCase() === selectedSchool.trim().toUpperCase();
   });
 
-  if (selectedDate) {
-    filtered = filtered.filter(item => extractDateFromTimestamp(item.timestamp, item.date) === selectedDate);
+  if (selectedDates.length > 0) {
+    const selectedSet = new Set(selectedDates);
+    filtered = filtered.filter(item => selectedSet.has(extractDateFromTimestamp(item.timestamp, item.date)));
   }
 
   if (filtered.length === 0) {
@@ -4030,7 +4153,9 @@ function exportReportCSV() {
   const a = document.createElement('a');
   a.href = url;
   const fileNameSuffix = selectedSchool ? selectedSchool.replace(/[^a-zA-Z0-9]/g, '_') : 'todas_escolas';
-  const dateSuffix = selectedDate ? selectedDate.replace(/[^a-zA-Z0-9]/g, '_') : 'todos_encontros';
+  const dateSuffix = selectedDates.length === 0
+    ? 'todos_encontros'
+    : (selectedDates.length === 1 ? selectedDates[0].replace(/[^a-zA-Z0-9]/g, '_') : `${selectedDates.length}_encontros`);
   a.download = `relatorio_frequencia_${fileNameSuffix}_${dateSuffix}_${new Date().toISOString().slice(0,10)}.csv`;
   document.body.appendChild(a);
   a.click();
@@ -4849,8 +4974,7 @@ function clearHistory() {
     const activeTab = document.querySelector('.admin-tab-btn.active')?.getAttribute('data-tab');
     if (activeTab === 'tabRelatorios') {
       const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
-      const selectedDate = elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '';
-      renderManagementReport(selectedSchool, selectedDate);
+      renderManagementReport(selectedSchool, getSelectedRelatorioDates());
     }
     showToast("Histórico local limpo.", "info");
   }
@@ -5121,17 +5245,22 @@ function setupEventListeners() {
   if (elements.relatorioEscolaSelect) {
     elements.relatorioEscolaSelect.addEventListener('change', () => {
       const selectedSchool = elements.relatorioEscolaSelect.value;
-      const selectedDate = elements.relatorioDataSelect ? elements.relatorioDataSelect.value : '';
-      renderManagementReport(selectedSchool, selectedDate);
+      updateRelatorioDateSelect();
+      renderManagementReport(selectedSchool, getSelectedRelatorioDates());
     });
   }
-  if (elements.relatorioDataSelect) {
-    elements.relatorioDataSelect.addEventListener('change', () => {
-      const selectedSchool = elements.relatorioEscolaSelect ? elements.relatorioEscolaSelect.value : '';
-      const selectedDate = elements.relatorioDataSelect.value;
-      renderManagementReport(selectedSchool, selectedDate);
+  if (elements.relatorioDataDropdownBtn) {
+    elements.relatorioDataDropdownBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleRelatorioDateDropdown();
     });
   }
+  document.addEventListener('click', (e) => {
+    const wrapper = elements.relatorioDataMultiSelect || document.getElementById('relatorioDataMultiSelect');
+    if (wrapper && !wrapper.contains(e.target)) {
+      toggleRelatorioDateDropdown(false);
+    }
+  });
   if (elements.btnGerarPDF) {
     elements.btnGerarPDF.addEventListener('click', exportReportPDF);
   }

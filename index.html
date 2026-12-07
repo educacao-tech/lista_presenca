@@ -21,7 +21,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <link rel="icon" type="image/png" href="logo_educacao_batatais.png">
-  <link rel="stylesheet" href="styles.css?v=7.2">
+  <link rel="stylesheet" href="styles.css?v=7.3">
   
   <!-- Canvas Confetti (Efeito Comemorativo de Confetes Digitais) -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.min.js"></script>
@@ -981,10 +981,20 @@
               </div>
 
               <div class="report-select-card">
-                <span class="report-field-label"><i class="fa-solid fa-calendar-day"></i> Encontro Formativo</span>
-                <select id="relatorioDataSelect" class="report-select-control">
-                  <option value="">📅 Todos os Encontros (Separar por Dia)</option>
-                </select>
+                <span class="report-field-label"><i class="fa-solid fa-calendar-day"></i> Dia(s) do Encontro Formativo</span>
+                <div class="report-multiselect" id="relatorioDataMultiSelect">
+                  <button type="button" id="relatorioDataDropdownBtn" class="report-select-control report-multiselect-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span id="relatorioDataSelectedLabel" class="report-multiselect-label">📅 Todos os Encontros (Separar por Dia)</span>
+                    <i class="fa-solid fa-chevron-down report-multiselect-chevron"></i>
+                  </button>
+                  <div id="relatorioDataDropdownMenu" class="report-multiselect-menu hidden" role="listbox" aria-multiselectable="true">
+                    <div class="report-multiselect-header">
+                      <span class="report-multiselect-hint"><i class="fa-solid fa-check-double"></i> Selecione 1 ou mais dias</span>
+                      <button type="button" id="btnRelatorioTodosDias" class="report-multiselect-action" onclick="selectAllRelatorioDates()">Todos</button>
+                    </div>
+                    <div id="relatorioDataOptionsList" class="report-multiselect-options"></div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1630,6 +1640,6 @@
   </div>
 
   <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
-  <script src="script.js?v=7.2"></script>
+  <script src="script.js?v=7.3"></script>
 </body>
 </html>

@@ -6030,3 +6030,236 @@ select:focus {
 [data-theme="dark"] .chamada-pulse-dot::before {
   background-color: rgba(52, 211, 153, 0.7);
 }
+
+/* ==========================================================================
+   Seletor Múltiplo de Dias do Encontro (Relatório Consolidado)
+   ========================================================================== */
+.report-multiselect {
+  position: relative;
+  width: 100%;
+}
+
+.report-multiselect-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  min-height: 38px;
+}
+
+.report-multiselect-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.report-multiselect-chevron {
+  font-size: 0.75rem;
+  color: #64748b;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.report-multiselect.is-open .report-multiselect-chevron {
+  transform: rotate(180deg);
+  color: var(--primary);
+}
+
+.report-multiselect.is-open .report-multiselect-trigger {
+  border-color: var(--primary);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.report-multiselect-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  min-width: 270px;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: var(--border-radius-sm, 10px);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16), 0 4px 10px rgba(15, 23, 42, 0.06);
+  z-index: 1200;
+  overflow: hidden;
+  animation: fadeInDropdown 0.15s ease-out;
+}
+
+@keyframes fadeInDropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.report-multiselect-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  gap: 0.5rem;
+}
+
+.report-multiselect-hint {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.report-multiselect-hint i {
+  color: var(--primary);
+}
+
+.report-multiselect-action {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary);
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-radius: 6px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.report-multiselect-action:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.report-multiselect-options {
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-multiselect-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.48rem 0.6rem;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #1e293b;
+  transition: background 0.15s ease;
+  user-select: none;
+}
+
+.report-multiselect-option:hover {
+  background: #f1f5f9;
+}
+
+.report-multiselect-option.is-selected {
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.report-multiselect-option-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.report-multiselect-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.report-multiselect-option-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-multiselect-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+  background: #e2e8f0;
+  padding: 0.12rem 0.45rem;
+  border-radius: 9999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.report-multiselect-option.is-selected .report-multiselect-count {
+  background: rgba(37, 99, 235, 0.16);
+  color: #1d4ed8;
+}
+
+.report-multiselect-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 0.25rem 0.35rem;
+}
+
+/* Dark Mode para Seletor Múltiplo de Dias */
+[data-theme="dark"] .report-multiselect.is-open .report-multiselect-trigger {
+  background: #1e293b;
+}
+
+[data-theme="dark"] .report-multiselect-menu {
+  background: #0f172a;
+  border-color: #334155;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .report-multiselect-header {
+  background: #1e293b;
+  border-bottom-color: #334155;
+}
+
+[data-theme="dark"] .report-multiselect-hint {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .report-multiselect-option {
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .report-multiselect-option:hover {
+  background: #1e293b;
+}
+
+[data-theme="dark"] .report-multiselect-option.is-selected {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .report-multiselect-count {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .report-multiselect-option.is-selected .report-multiselect-count {
+  background: rgba(59, 130, 246, 0.3);
+  color: #bfdbfe;
+}
+
+[data-theme="dark"] .report-multiselect-divider {
+  background: #334155;
+}
